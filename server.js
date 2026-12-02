@@ -1061,6 +1061,71 @@ const PIHOLE_HOSTS = buildUpstreamHosts('PIHOLE_BASE_URL', 'PIHOLE_ALLOWED_HOSTS
 const uptimeKumaApiKey = process.env.UPTIME_KUMA_API_KEY || '';
 const piholeSecret = process.env.PIHOLE_PASSWORD || process.env.PIHOLE_TOKEN || '';
 
+// Configurable timeouts via env vars for debugging connectivity issues
+const UPTIME_KUMA_TIMEOUT_MS = parseInt(process.env.UPTIME_KUMA_TIMEOUT_MS || '10000', 10);
+const UPTIME_KUMA_RETRIES = parseInt(process.env.UPTIME_KUMA_RETRIES || '2', 10);
+const PIHOLE_TIMEOUT_MS = parseInt(process.env.PIHOLE_TIMEOUT_MS || '15000', 10);
+const PIHOLE_RETRIES = parseInt(process.env.PIHOLE_RETRIES || '2', 10);
+const PIHOLE_AUTH_RETRIES = parseInt(process.env.PIHOLE_AUTH_RETRIES || '3', 10);
+const PIHOLE_SESSION_TTL_MS = parseInt(process.env.PIHOLE_SESSION_TTL_MS || '1800000', 10); // 30 min default
+const PIHOLE_COOLDOWN_MS = parseInt(process.env.PIHOLE_COOLDOWN_MS || '30000', 10);
+
+// Enable debug logging for connectivity troubleshooting
+const UPTIME_KUMA_DEBUG = process.env.UPTIME_KUMA_DEBUG === 'true';
+const PIHOLE_DEBUG = process.env.PIHOLE_DEBUG === 'true';
+
+function debugLog(prefix, ...args) {
+  if ((prefix === 'uptime-kuma' && UPTIME_KUMA_DEBUG) || (prefix === 'pihole' && PIHOLE_DEBUG)) {
+    console.log(`[${prefix}]`, new Date().toISOString(), ...args);
+  }
+}
+
+function errorLog(prefix, ...args) {
+  console.error(`[${prefix}]`, new Date().toISOString(), ...args);
+}
+
+// Per-host cooldown tracking instead of global
+const piholeCooldownMap = new Map();
+
+function getPiholeCooldown(host) {
+  const entry = piholeCooldownMap.get(host);
+  if (!entry) return 0;
+  if (Date.now() > entry.until) {
+    piholeCooldownMap.delete(host);
+    return 0;
+  }
+  return entry.until - Date.now();
+}
+
+function setPiholeCooldown(host, ms) {
+  piholeCooldownMap.set(host, { until: Date.now() + ms });
+}
+
+// Fetch with timeout and retry
+async function fetchWithRetry(url, options = {}, retries = 2, timeoutMs = 10000) {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      return response;
+    } catch (e) {
+      clearTimeout(timeoutId);
+      lastError = e;
+      if (attempt < retries) {
+        const delay = Math.min(1000 * Math.pow(2, attempt), 5000);
+        await new Promise(r => setTimeout(r, delay));
+      }
+    }
+  }
+  throw lastError;
+}
+
 async function handleUptimeKuma(req, res) {
   const requested = (req.body && req.body.baseUrl) || req.query.baseUrl;
   const slug = (req.body && req.body.slug) || req.query.slug || process.env.UPTIME_KUMA_SLUG || '';
@@ -1073,17 +1138,25 @@ async function handleUptimeKuma(req, res) {
     return res.status(400).json({ error: e.message });
   }
 
+  const startTime = Date.now();
+  debugLog('uptime-kuma', `mode=${mode} baseUrl=${baseUrl} slug=${slug}`);
+
   try {
     if (mode === 'metrics' && uptimeKumaApiKey) {
       const metricsUrl = `${baseUrl}/metrics`;
-      const metricsRes = await fetch(metricsUrl, {
+      debugLog('uptime-kuma', `fetching metrics from ${metricsUrl}`);
+      
+      const metricsRes = await fetchWithRetry(metricsUrl, {
         headers: {
           'Authorization': 'Basic ' + Buffer.from(':' + uptimeKumaApiKey).toString('base64')
         }
-      });
+      }, UPTIME_KUMA_RETRIES, UPTIME_KUMA_TIMEOUT_MS);
+      
       if (!metricsRes.ok) {
+        errorLog('uptime-kuma', `metrics failed: ${metricsRes.status}`);
         return res.json({ error: `Uptime Kuma metrics failed: ${metricsRes.status}` });
       }
+      
       const text = await metricsRes.text();
       const monitors = [];
       const lines = text.split('\n');
@@ -1126,6 +1199,7 @@ async function handleUptimeKuma(req, res) {
           }
         }
       }
+      debugLog('uptime-kuma', `metrics parsed ${monitors.length} monitors in ${Date.now() - startTime}ms`);
       return res.json({ monitors, updated: Date.now() });
     }
 
@@ -1134,17 +1208,23 @@ async function handleUptimeKuma(req, res) {
     }
 
     const pageUrl = `${baseUrl}/api/status-page/${encodeURIComponent(slug)}`;
-    const pageRes = await fetch(pageUrl);
+    debugLog('uptime-kuma', `fetching status page from ${pageUrl}`);
+    
+    const pageRes = await fetchWithRetry(pageUrl, {}, UPTIME_KUMA_RETRIES, UPTIME_KUMA_TIMEOUT_MS);
     if (!pageRes.ok) {
+      errorLog('uptime-kuma', `status page failed: ${pageRes.status}`);
       return res.json({ error: `Uptime Kuma status page failed: ${pageRes.status}` });
     }
     const pageData = await pageRes.json();
 
     const hbUrl = `${baseUrl}/api/status-page/heartbeat/${encodeURIComponent(slug)}`;
-    const hbRes = await fetch(hbUrl);
+    debugLog('uptime-kuma', `fetching heartbeat from ${hbUrl}`);
+    const hbRes = await fetchWithRetry(hbUrl, {}, UPTIME_KUMA_RETRIES, UPTIME_KUMA_TIMEOUT_MS);
     let heartbeatData = {};
     if (hbRes.ok) {
       heartbeatData = await hbRes.json();
+    } else {
+      debugLog('uptime-kuma', `heartbeat failed: ${hbRes.status}`);
     }
 
     const monitors = [];
@@ -1166,8 +1246,10 @@ async function handleUptimeKuma(req, res) {
       }
     }
 
+    debugLog('uptime-kuma', `status mode parsed ${monitors.length} monitors in ${Date.now() - startTime}ms`);
     res.json({ monitors, updated: Date.now() });
   } catch (e) {
+    errorLog('uptime-kuma', `unhandled error after ${Date.now() - startTime}ms: ${e.message}`);
     res.json({ error: 'Failed to connect to Uptime Kuma: ' + e.message });
   }
 }
@@ -1175,9 +1257,9 @@ async function handleUptimeKuma(req, res) {
 app.get('/api/uptime-kuma', handleUptimeKuma);
 app.post('/api/uptime-kuma', handleUptimeKuma);
 
+// Per-host session cache
 const piholeSessionCache = new Map();
 const PIHOLE_CACHE_MAX = 50;
-let piholeCooldownUntil = 0;
 
 async function handlePiHole(req, res) {
   const requested = (req.body && req.body.baseUrl) || req.query.baseUrl;
@@ -1191,14 +1273,18 @@ async function handlePiHole(req, res) {
 
   const secret = piholeSecret;
   const startTime = Date.now();
+  const hostKey = new URL(baseUrl).hostname;
   // Hashed so the cache key never holds the password, and capped so it cannot grow forever.
   const cacheKey = `${baseUrl}:${crypto.createHash('sha256').update(secret).digest('hex').slice(0, 16)}`;
 
-  if (Date.now() < piholeCooldownUntil) {
-    const remaining = Math.ceil((piholeCooldownUntil - Date.now()) / 1000);
+  // Check per-host cooldown
+  const cooldownRemaining = getPiholeCooldown(hostKey);
+  if (cooldownRemaining > 0) {
+    const remaining = Math.ceil(cooldownRemaining / 1000);
+    debugLog('pihole', `cooldown active for ${hostKey}, ${remaining}s remaining`);
     return res.json({
       error: `Pi-hole API rate-limited (429). Retrying in ${remaining}s.`,
-      retryAfter: piholeCooldownUntil - Date.now()
+      retryAfter: cooldownRemaining
     });
   }
 
@@ -1228,7 +1314,7 @@ async function handlePiHole(req, res) {
           try { request.destroy(); } catch (e) {}
           reject(new Error('Request timeout'));
         }
-      }, 10000);
+      }, PIHOLE_TIMEOUT_MS);
 
       let bodyTimer = null;
       const resetBodyTimer = () => {
@@ -1239,7 +1325,7 @@ async function handlePiHole(req, res) {
             try { request.destroy(); } catch (e) {}
             reject(new Error('Response body timeout'));
           }
-        }, 5000);
+        }, Math.min(PIHOLE_TIMEOUT_MS / 2, 8000));
       };
 
       const request = lib.request(requestOptions, (response) => {
@@ -1266,7 +1352,7 @@ async function handlePiHole(req, res) {
         }
       });
 
-      request.setTimeout(5000, () => {
+      request.setTimeout(Math.min(PIHOLE_TIMEOUT_MS - 1000, 10000), () => {
         request.destroy();
         reject(new Error('Request timeout'));
       });
@@ -1285,47 +1371,56 @@ async function handlePiHole(req, res) {
     let data = null;
     const session = piholeSessionCache.get(cacheKey);
     const sessionAge = session ? Date.now() - session.createdAt : Infinity;
-    const SESSION_TTL = 25 * 60 * 1000;
 
     if (secret) {
-      if (session && sessionAge < SESSION_TTL && session.valid !== false) {
+      // Try existing session first
+      if (session && sessionAge < PIHOLE_SESSION_TTL_MS && session.valid !== false) {
         const headers = { 'Cookie': `sid=${session.jwt}` };
         if (session.csrf) headers['X-CSRF-TOKEN'] = session.csrf;
+        debugLog('pihole', `trying cached session for ${hostKey} (age=${Math.round(sessionAge/1000)}s)`);
         const summaryResp = await jsonRequest(summaryUrl, { headers });
         if (summaryResp.status === 200) {
           data = summaryResp.body;
           session.lastUsed = Date.now();
+          debugLog('pihole', `cached session worked for ${hostKey}`);
           return sendSummary(res, data);
         }
+        debugLog('pihole', `cached session failed for ${hostKey}: status=${summaryResp.status}`);
         if (summaryResp.status === 429) {
-          piholeCooldownUntil = Date.now() + 30000;
+          setPiholeCooldown(hostKey, PIHOLE_COOLDOWN_MS);
           return res.json({
-            error: `Pi-hole API rate-limited (429). Will retry in 30s.`,
-            retryAfter: 30000
+            error: `Pi-hole API rate-limited (429). Will retry in ${PIHOLE_COOLDOWN_MS/1000}s.`,
+            retryAfter: PIHOLE_COOLDOWN_MS
           });
         }
         if (summaryResp.status === 401) {
+          debugLog('pihole', `cached session expired (401) for ${hostKey}, removing`);
           piholeSessionCache.delete(cacheKey);
         }
       }
 
-      const backoff = session ? Math.min(30000, 5000 * Math.pow(1.5, session.consecutiveFailures || 0)) : 0;
+      // Check if we should back off based on consecutive failures
+      const backoff = session ? Math.min(60000, 5000 * Math.pow(1.5, session.consecutiveFailures || 0)) : 0;
       if (backoff > 0) {
-        piholeCooldownUntil = Date.now() + backoff;
-        session.consecutiveFailures = (session.consecutiveFailures || 0) + 1;
+        setPiholeCooldown(hostKey, backoff);
+        if (session) session.consecutiveFailures = (session.consecutiveFailures || 0) + 1;
+        debugLog('pihole', `backing off for ${hostKey}: ${backoff}ms (failures=${session?.consecutiveFailures || 0})`);
         return res.json({
           error: `Pi-hole backing off after failures`,
           retryAfter: backoff
         });
       }
 
+      // Need to authenticate
+      debugLog('pihole', `authenticating to ${hostKey}`);
       const authResp = await jsonRequest(authUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: secret })
       });
+      
       if (authResp.status === 429) {
-        piholeCooldownUntil = Date.now() + 30000;
+        setPiholeCooldown(hostKey, PIHOLE_COOLDOWN_MS);
         const newSession = {
           createdAt: Date.now(),
           lastUsed: Date.now(),
@@ -1338,10 +1433,11 @@ async function handlePiHole(req, res) {
         }
         piholeSessionCache.set(cacheKey, newSession);
         return res.json({
-          error: `Pi-hole API rate-limited (429). Will retry in 30s.`,
-          retryAfter: 30000
+          error: `Pi-hole API rate-limited (429). Will retry in ${PIHOLE_COOLDOWN_MS/1000}s.`,
+          retryAfter: PIHOLE_COOLDOWN_MS
         });
       }
+      
       if (authResp.status === 200) {
         const authData = authResp.body;
         const sid = authData?.session?.sid;
@@ -1350,7 +1446,6 @@ async function handlePiHole(req, res) {
         
         const cookieFromBody = sid ? `sid=${sid}` : null;
         const jwt = sid || token || authData?.token || null;
-        
         
         if (jwt) {
           const cookieValue = cookieFromBody;
@@ -1368,6 +1463,7 @@ async function handlePiHole(req, res) {
           }
           piholeSessionCache.set(cacheKey, newSession);
           
+          // Try multiple auth header combinations with retries
           const attempts = [
             { name: 'cookie-only', headers: { 'Cookie': cookieValue } },
             { name: 'bearer+cookie+csrf', headers: { 'Authorization': `Bearer ${jwt}`, 'Cookie': cookieValue, ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}) } },
@@ -1375,25 +1471,39 @@ async function handlePiHole(req, res) {
           ];
           
           for (const attempt of attempts) {
-            const summaryResp = await jsonRequest(summaryUrl, { headers: attempt.headers });
-            if (summaryResp.status === 200) {
-              data = summaryResp.body;
-              return sendSummary(res, data);
-            }
-            if (summaryResp.status === 429) {
-              piholeCooldownUntil = Date.now() + 30000;
-              return res.json({
-                error: `Pi-hole API rate-limited (429). Will retry in 30s.`,
-                retryAfter: 30000
-              });
+            debugLog('pihole', `trying auth method: ${attempt.name} for ${hostKey}`);
+            let success = false;
+            for (let retry = 0; retry <= PIHOLE_AUTH_RETRIES; retry++) {
+              const summaryResp = await jsonRequest(summaryUrl, { headers: attempt.headers });
+              if (summaryResp.status === 200) {
+                data = summaryResp.body;
+                debugLog('pihole', `auth method ${attempt.name} succeeded for ${hostKey}`);
+                return sendSummary(res, data);
+              }
+              if (summaryResp.status === 429) {
+                setPiholeCooldown(hostKey, PIHOLE_COOLDOWN_MS);
+                return res.json({
+                  error: `Pi-hole API rate-limited (429). Will retry in ${PIHOLE_COOLDOWN_MS/1000}s.`,
+                  retryAfter: PIHOLE_COOLDOWN_MS
+                });
+              }
+              if (retry < PIHOLE_AUTH_RETRIES) {
+                debugLog('pihole', `auth method ${attempt.name} failed (status=${summaryResp.status}), retrying...`);
+                await new Promise(r => setTimeout(r, 500 * (retry + 1)));
+              }
             }
           }
           
+          // All attempts failed
+          debugLog('pihole', `all auth methods failed for ${hostKey}, cleaning up session`);
           try { await jsonRequest(`${baseUrl}/api/auth`, { method: 'DELETE' }); } catch (e) {}
           piholeSessionCache.delete(cacheKey);
         }
+      } else {
+        debugLog('pihole', `auth failed for ${hostKey}: status=${authResp.status}`);
       }
     } else {
+      debugLog('pihole', `no secret configured, trying unauthenticated request to ${hostKey}`);
       const summaryResp = await jsonRequest(summaryUrl);
       if (summaryResp.status === 200) {
         data = summaryResp.body;
@@ -1405,13 +1515,66 @@ async function handlePiHole(req, res) {
       retryAfter: 30000
     });
   } catch (e) {
-    console.error(`[Pi-hole] unhandled error after ${Date.now() - startTime}ms: ${e.message} - fix by checking Pi-hole reachability and PIHOLE_PASSWORD`);
+    errorLog('pihole', `unhandled error for ${hostKey} after ${Date.now() - startTime}ms: ${e.message} - fix by checking Pi-hole reachability and PIHOLE_PASSWORD`);
     res.json({ error: 'Failed to connect to Pi-hole: ' + e.message });
   }
 }
 
 app.get('/api/pihole', handlePiHole);
 app.post('/api/pihole', handlePiHole);
+
+// Debug endpoint for Pi-hole session cache
+app.get('/api/debug/pihole', (req, res) => {
+  if (!PIHOLE_DEBUG) {
+    return res.status(404).json({ error: 'Debug endpoint disabled. Set PIHOLE_DEBUG=true to enable.' });
+  }
+  const sessions = [];
+  for (const [key, session] of piholeSessionCache.entries()) {
+    sessions.push({
+      key: key.substring(0, 32) + '...',
+      createdAt: session.createdAt ? new Date(session.createdAt).toISOString() : null,
+      lastUsed: session.lastUsed ? new Date(session.lastUsed).toISOString() : null,
+      consecutiveFailures: session.consecutiveFailures || 0,
+      valid: session.valid,
+      hasJwt: !!session.jwt,
+      hasCsrf: !!session.csrf
+    });
+  }
+  const cooldowns = [];
+  for (const [host, entry] of piholeCooldownMap.entries()) {
+    cooldowns.push({
+      host,
+      remainingMs: Math.max(0, entry.until - Date.now()),
+      expiresAt: new Date(entry.until).toISOString()
+    });
+  }
+  res.json({
+    sessions,
+    cooldowns,
+    cacheSize: piholeSessionCache.size,
+    config: {
+      sessionTtlMs: PIHOLE_SESSION_TTL_MS,
+      cooldownMs: PIHOLE_COOLDOWN_MS,
+      timeoutMs: PIHOLE_TIMEOUT_MS,
+      retries: PIHOLE_RETRIES,
+      authRetries: PIHOLE_AUTH_RETRIES
+    }
+  });
+});
+
+// Debug endpoint for Uptime Kuma
+app.get('/api/debug/uptime-kuma', (req, res) => {
+  if (!UPTIME_KUMA_DEBUG) {
+    return res.status(404).json({ error: 'Debug endpoint disabled. Set UPTIME_KUMA_DEBUG=true to enable.' });
+  }
+  res.json({
+    config: {
+      timeoutMs: UPTIME_KUMA_TIMEOUT_MS,
+      retries: UPTIME_KUMA_RETRIES,
+      hasApiKey: !!uptimeKumaApiKey
+    }
+  });
+});
 
 function sendSummary(res, data) {
   let queries, blocked, forwarded, clients, percent;
@@ -1472,4 +1635,3 @@ app.listen(PORT, () => {
   console.log(`Dashboard running at http://localhost:${PORT}`);
   console.log(`Authentication: ${AUTH_ENABLED ? `enabled for user "${AUTH_USER}"` : 'DISABLED (ALLOW_ANONYMOUS=true)'}`);
 });
-

@@ -1,0 +1,115 @@
+groups:
+  - name: docker-container-alerts
+    interval: 30s
+    rules:
+      - alert: ContainerDown
+        expr: |
+          absent(container_last_seen) or (time() - container_last_seen) > 60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ $labels.name }} ({{ $labels.id }}) is down"
+          description: "Container {{ $labels.name }} has been down for more than 1 minute. Last seen: {{ $value | humanizeDuration }} ago."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/container-down.md"
+
+      - alert: ContainerRestarting
+        expr: |
+          rate(container_restart_count[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} is restarting frequently"
+          description: "Container {{ $labels.name }} has restarted {{ $value | humanizePercentage }} times per second over the last 5 minutes."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/container-restarting.md"
+
+      - alert: ContainerHighMemoryUsage
+        expr: |
+          (container_memory_usage_bytes / container_spec_memory_limit_bytes) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} memory usage is high"
+          description: "Container {{ $labels.name }} is using {{ $value | humanizePercentage }} of its memory limit ({{ $labels.memory_limit | humanizeBytes }})."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/container-high-memory.md"
+
+      - alert: ContainerHighCPUUsage
+        expr: |
+          (rate(container_cpu_usage_seconds_total[5m]) / container_spec_cpu_quota / container_spec_cpu_period) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} CPU usage is high"
+          description: "Container {{ $labels.name }} is using {{ $value | humanizePercentage }} of its CPU quota."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/container-high-cpu.md"
+
+      - alert: ContainerOOMKilled
+        expr: |
+          container_oom_killed_total > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ $labels.name }} was OOM killed"
+          description: "Container {{ $labels.name }} was killed due to out-of-memory. Check memory limits and application memory leaks."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/container-oom-killed.md"
+
+      - alert: ContainerDiskPressure
+        expr: |
+          (container_fs_usage_bytes / container_fs_limit_bytes) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} disk usage is high"
+          description: "Container {{ $labels.name }} filesystem usage is {{ $value | humanizePercentage }}."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/container-disk-pressure.md"
+
+      - alert: ContainerNetworkErrors
+        expr: |
+          rate(container_network_receive_errors_total[5m]) + rate(container_network_transmit_errors_total[5m]) > 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} network errors detected"
+          description: "Container {{ $labels.name }} has {{ $value }} network errors per second."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/container-network-errors.md"
+
+      - alert: ContainerHealthCheckFailing
+        expr: |
+          container_health_status == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} health check is failing"
+          description: "Container {{ $labels.name }} health check has been failing for 3 minutes."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/container-health-check-failing.md"
+
+  - name: docker-host-alerts
+    interval: 30s
+    rules:
+      - alert: DockerDaemonDown
+        expr: |
+          up{job="docker"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Docker daemon is down"
+          description: "Docker daemon on {{ $labels.instance }} is not responding."
+          runbook_url: "https://github.com/brgjr10/custom-dashboard/blob/main/docs/runbooks/docker-daemon-down.md"
+
+      - alert: DockerHighContainerCount
+        expr: |
+          count(container_last_seen) > 100
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "High number of containers running"
+          description: "{{ $value }} containers are running on {{ $labels.instance }}."

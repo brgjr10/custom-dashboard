@@ -1,0 +1,120 @@
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: ''
+  smtp_from: ''
+  smtp_auth_username: ''
+  smtp_auth_password: ''
+
+templates:
+  - '/etc/alertmanager/template/*.tmpl'
+
+route:
+  group_by: ['alertname', 'severity']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'default'
+  routes:
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      group_wait: 10s
+      repeat_interval: 1h
+    - match:
+        severity: warning
+      receiver: 'warning-alerts'
+      group_wait: 30s
+      repeat_interval: 4h
+    - match:
+        severity: info
+      receiver: 'info-alerts'
+      group_wait: 1m
+      repeat_interval: 24h
+
+receivers:
+  - name: 'default'
+    webhook_configs:
+      - url: 'http://webhook-receiver:5000/alerts'
+        send_resolved: true
+        http_config:
+          timeout: 10s
+
+  - name: 'critical-alerts'
+    webhook_configs:
+      - url: 'http://webhook-receiver:5000/alerts/critical'
+        send_resolved: true
+        http_config:
+          timeout: 10s
+    slack_configs:
+      - api_url: '{{ .Env.SLACK_WEBHOOK_URL_CRITICAL }}'
+        channel: '#alerts-critical'
+        title: '🚨 CRITICAL: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Severity:* {{ .Labels.severity }}
+          *Instance:* {{ .Labels.instance }}
+          *Container:* {{ .Labels.name }} ({{ .Labels.id }})
+          *Started:* {{ .StartsAt.Format "2006-01-02 15:04:05" }}
+          {{ end }}
+        send_resolved: true
+        icon_emoji: ':rotating_light:'
+        username: 'Alertmanager'
+
+  - name: 'warning-alerts'
+    webhook_configs:
+      - url: 'http://webhook-receiver:5000/alerts/warning'
+        send_resolved: true
+        http_config:
+          timeout: 10s
+    slack_configs:
+      - api_url: '{{ .Env.SLACK_WEBHOOK_URL_WARNING }}'
+        channel: '#alerts-warning'
+        title: '⚠️ WARNING: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Severity:* {{ .Labels.severity }}
+          *Instance:* {{ .Labels.instance }}
+          *Container:* {{ .Labels.name }} ({{ .Labels.id }})
+          *Started:* {{ .StartsAt.Format "2006-01-02 15:04:05" }}
+          {{ end }}
+        send_resolved: true
+        icon_emoji: ':warning:'
+        username: 'Alertmanager'
+
+  - name: 'info-alerts'
+    webhook_configs:
+      - url: 'http://webhook-receiver:5000/alerts/info'
+        send_resolved: true
+        http_config:
+          timeout: 10s
+    slack_configs:
+      - api_url: '{{ .Env.SLACK_WEBHOOK_URL_INFO }}'
+        channel: '#alerts-info'
+        title: 'ℹ️ INFO: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Severity:* {{ .Labels.severity }}
+          *Instance:* {{ .Labels.instance }}
+          *Started:* {{ .StartsAt.Format "2006-01-02 15:04:05" }}
+          {{ end }}
+        send_resolved: true
+        icon_emoji: ':information_source:'
+        username: 'Alertmanager'
+
+inhibit_rules:
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'instance']
+  - source_match:
+      alertname: 'DockerDaemonDown'
+    target_match_re:
+      alertname: 'Container.*'
+    equal: ['instance']
