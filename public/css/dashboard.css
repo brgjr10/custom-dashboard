@@ -447,6 +447,7 @@ body {
   min-width: 0;
   min-height: 0;
   backdrop-filter: blur(10px);
+  position: relative;
 }
 
 .widget:hover {
@@ -498,20 +499,17 @@ body {
   font-size: 0.875rem;
   line-height: 1;
   transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
 }
 
 .widget-action:hover {
   background: rgba(88, 166, 255, 0.2);
   border-color: var(--accent-blue);
   color: var(--text-primary);
-}
-
-.widget.editing {
-  cursor: grab;
-}
-
-.widget.editing:active {
-  cursor: grabbing;
 }
 
 .widget.drag-over-top {
@@ -1006,7 +1004,7 @@ body {
 
 .disk-name {
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: 500.
 }
 
 .disk-percent {
@@ -1215,6 +1213,43 @@ body {
   padding: 24px;
   color: var(--text-muted);
   font-size: 0.875rem;
+}
+
+/* Connection Error State */
+.connection-error {
+  text-align: center;
+  padding: 24px;
+  color: var(--text-primary);
+}
+
+.connection-error-icon {
+  font-size: 2.5rem;
+  margin-bottom: 12px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.connection-error-icon.warning {
+  color: var(--accent-yellow);
+}
+
+.connection-error-icon.error {
+  color: var(--accent-red);
+}
+
+.connection-error-message {
+  font-size: 1rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.connection-error-retry {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.05); }
 }
 
 @keyframes fadeIn {
@@ -1540,12 +1575,12 @@ body {
 
 .link-editor-item .link-label-input {
   flex: 1;
-  min-width: 0;
+  min-width: 0.
 }
 
 .link-editor-item .link-url-input {
   flex: 2;
-  min-width: 0;
+  min-width: 0.
 }
 
 .link-editor-item .link-delete-btn {
@@ -1558,7 +1593,7 @@ body {
   font-size: 1rem;
   line-height: 1;
   transition: var(--transition);
-  flex-shrink: 0;
+  flex-shrink: 0.
 }
 
 .link-editor-item .link-delete-btn:hover {
@@ -1571,370 +1606,370 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  border-top: 1px solid var(--border-color);
-  gap: 12px;
+  border-top: 1px solid var(--border-color).
+  gap: 12px.
 }
 
 .link-editor-footer .btn {
-  flex: 1;
+  flex: 1.
 }
 
 /* Dialog Modal */
 .dialog-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  padding: 24px;
+  position: fixed.
+  top: 0.
+  left: 0.
+  right: 0.
+  bottom: 0.
+  background: rgba(0, 0, 0, 0.7).
+  display: flex.
+  align-items: center.
+  justify-content: center.
+  z-index: 2000.
+  padding: 24px.
 }
 
 .dialog-content {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  width: 100%;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
+  background: var(--bg-card).
+  border: 1px solid var(--border-color).
+  border-radius: var(--radius).
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4).
+  width: 100%.
+  max-width: 420px.
+  display: flex.
+  flex-direction: column.
 }
 
 .dialog-body {
-  padding: 16px;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.5;
+  padding: 16px.
+  color: var(--text-secondary).
+  font-size: 0.875rem.
+  line-height: 1.5.
 }
 
 .dialog-body .form-group {
-  margin-bottom: 12px;
+  margin-bottom: 12px.
 }
 
 .dialog-body .form-group label {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  font-weight: 500;
+  display: block.
+  margin-bottom: 6px.
+  color: var(--text-secondary).
+  font-size: 0.875rem.
+  font-weight: 500.
 }
 
 .dialog-body .form-group input,
 .dialog-body .form-group select {
-  width: 100%;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  outline: none;
-  transition: var(--transition);
+  width: 100%.
+  background: var(--bg-primary).
+  border: 1px solid var(--border-color).
+  color: var(--text-primary).
+  padding: 8px 12px.
+  border-radius: var(--radius-sm).
+  font-size: 0.875rem.
+  outline: none.
+  transition: var(--transition).
 }
 
 .dialog-body .form-group input:focus,
 .dialog-body .form-group select:focus {
-  border-color: var(--accent-blue);
+  border-color: var(--accent-blue).
 }
 
 .dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border-color);
+  display: flex.
+  justify-content: flex-end.
+  gap: 8px.
+  padding: 12px 16px.
+  border-top: 1px solid var(--border-color).
 }
 
 .dialog-footer .btn {
-  min-width: 80px;
-  justify-content: center;
+  min-width: 80px.
+  justify-content: center.
 }
 
 .contribution-chart {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  display: flex.
+  flex-direction: column.
+  align-items: center.
+  gap: 8px.
 }
 
 .contribution-grid {
-  display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  padding: 4px 0;
+  display: flex.
+  gap: 2px.
+  overflow-x: auto.
+  padding: 4px 0.
 }
 
 .contribution-week {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: flex.
+  flex-direction: column.
+  gap: 2px.
 }
 
 .contribution-day {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  background-color: #161b22;
-  flex-shrink: 0;
+  width: 12px.
+  height: 12px.
+  border-radius: 2px.
+  background-color: #161b22.
+  flex-shrink: 0.
 }
 
 .contribution-day.empty {
-  background-color: transparent;
+  background-color: transparent.
 }
 
 .contribution-legend {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.75rem;
-  color: var(--text-muted);
+  display: flex.
+  align-items: center.
+  gap: 4px.
+  font-size: 0.75rem.
+  color: var(--text-muted).
 }
 
 .github-profile {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border-color);
+  display: flex.
+  align-items: center.
+  gap: 12px.
+  margin-bottom: 12px.
+  padding-bottom: 12px.
+  border-bottom: 1px solid var(--border-color).
 }
 
 .github-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 2px solid var(--border-color);
-  flex-shrink: 0;
+  width: 48px.
+  height: 48px.
+  border-radius: 50%.
+  border: 2px solid var(--border-color).
+  flex-shrink: 0.
 }
 
 .github-info {
-  flex: 1;
-  min-width: 0;
+  flex: 1.
+  min-width: 0.
 }
 
 .github-name {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 2px;
+  font-size: 0.875rem.
+  font-weight: 600.
+  color: var(--text-primary).
+  margin-bottom: 2px.
 }
 
 .github-bio {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.75rem.
+  color: var(--text-secondary).
+  margin-bottom: 4px.
+  white-space: nowrap.
+  overflow: hidden.
+  text-overflow: ellipsis.
 }
 
 .github-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 0.7rem;
-  color: var(--text-muted);
+  display: flex.
+  flex-wrap: wrap.
+  gap: 8px.
+  font-size: 0.7rem.
+  color: var(--text-muted).
 }
 
 .github-meta-item {
-  white-space: nowrap;
+  white-space: nowrap.
 }
 
 .github-events {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-color);
+  margin-top: 12px.
+  padding-top: 12px.
+  border-top: 1px solid var(--border-color).
 }
 
 .github-events-title {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 8px;
+  font-size: 0.75rem.
+  font-weight: 600.
+  color: var(--text-secondary).
+  text-transform: uppercase.
+  letter-spacing: 0.5px.
+  margin-bottom: 8px.
 }
 
 .github-event-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 0;
-  font-size: 0.75rem;
-  border-bottom: 1px solid var(--border-color);
+  display: flex.
+  justify-content: space-between.
+  align-items: center.
+  padding: 4px 0.
+  font-size: 0.75rem.
+  border-bottom: 1px solid var(--border-color).
 }
 
 .github-event-item:last-child {
-  border-bottom: none;
+  border-bottom: none.
 }
 
 .github-event-type {
-  color: var(--text-primary);
-  font-weight: 500;
+  color: var(--text-primary).
+  font-weight: 500.
 }
 
 .github-event-repo {
-  color: var(--text-secondary);
+  color: var(--text-secondary).
 }
 
 .github-event-date {
-  color: var(--text-muted);
-  font-size: 0.7rem;
+  color: var(--text-muted).
+  font-size: 0.7rem.
 }
 
 /* Emoji Picker */
 .emoji-picker {
-  position: absolute;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 8px;
-  display: none;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 4px;
-  z-index: 3000;
-  max-width: 320px;
+  position: absolute.
+  background: var(--bg-card).
+  border: 1px solid var(--border-color).
+  border-radius: var(--radius).
+  box-shadow: var(--shadow).
+  padding: 8px.
+  display: none.
+  grid-template-columns: repeat(8, 1fr).
+  gap: 4px.
+  z-index: 3000.
+  max-width: 320px.
 }
 
 .emoji-picker.active {
-  display: grid;
+  display: grid.
 }
 
 .emoji-option {
-  background: none;
-  border: none;
-  font-size: 1.25rem;
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  transition: var(--transition);
-  line-height: 1;
+  background: none.
+  border: none.
+  font-size: 1.25rem.
+  cursor: pointer.
+  padding: 4px.
+  border-radius: 4px.
+  transition: var(--transition).
+  line-height: 1.
 }
 
 .emoji-option:hover {
-  background: var(--bg-primary);
-  transform: scale(1.2);
+  background: var(--bg-primary).
+  transform: scale(1.2).
 }
 
 /* Icon Picker */
 .icon-picker {
-  position: absolute;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 12px;
-  display: none;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 6px;
-  z-index: 3000;
-  max-width: 360px;
-  max-height: 320px;
-  overflow-y: auto;
+  position: absolute.
+  background: var(--bg-card).
+  border: 1px solid var(--border-color).
+  border-radius: var(--radius).
+  box-shadow: var(--shadow).
+  padding: 12px.
+  display: none.
+  grid-template-columns: repeat(8, 1fr).
+  gap: 6px.
+  z-index: 3000.
+  max-width: 360px.
+  max-height: 320px.
+  overflow-y: auto.
 }
 
 .icon-picker.active {
-  display: grid;
+  display: grid.
 }
 
 .icon-option {
-  background: none;
-  border: 1px solid transparent;
-  color: var(--text-primary);
-  cursor: pointer;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  transition: var(--transition);
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: none.
+  border: 1px solid transparent.
+  color: var(--text-primary).
+  cursor: pointer.
+  padding: 8px.
+  border-radius: var(--radius-sm).
+  transition: var(--transition).
+  line-height: 1.
+  display: flex.
+  align-items: center.
+  justify-content: center.
 }
 
 .icon-option:hover {
-  background: var(--bg-primary);
-  border-color: var(--border-color);
-  transform: scale(1.15);
+  background: var(--bg-primary).
+  border-color: var(--border-color).
+  transform: scale(1.15).
 }
 
 .link-editor-item {
-  position: relative;
+  position: relative.
 }
 
 /* Search Widget */
 .search-widget {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  justify-content: center;
+  display: flex.
+  flex-direction: column.
+  gap: 8px.
+  height: 100%.
+  justify-content: center.
 }
 
 .search-form {
-  display: flex;
-  gap: 6px;
+  display: flex.
+  gap: 6px.
 }
 
 .search-input {
-  flex: 1;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  outline: none;
-  transition: var(--transition);
+  flex: 1.
+  background: var(--bg-primary).
+  border: 1px solid var(--border-color).
+  color: var(--text-primary).
+  padding: 8px 12px.
+  border-radius: var(--radius-sm).
+  font-size: 0.875rem.
+  outline: none.
+  transition: var(--transition).
 }
 
 .search-input:focus {
-  border-color: var(--accent-blue);
+  border-color: var(--accent-blue).
 }
 
 .search-btn {
-  background: var(--accent-blue);
-  border: 1px solid var(--accent-blue);
-  color: #fff;
-  cursor: pointer;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  transition: var(--transition);
-  line-height: 1;
+  background: var(--accent-blue).
+  border: 1px solid var(--accent-blue).
+  color: #fff.
+  cursor: pointer.
+  padding: 6px 12px.
+  border-radius: var(--radius-sm).
+  font-size: 0.875rem.
+  transition: var(--transition).
+  line-height: 1.
 }
 
 .search-btn:hover {
-  background: #4c8ed9;
-  border-color: #4c8ed9;
+  background: #4c8ed9.
+  border-color: #4c8ed9.
 }
 
 .search-open {
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  text-decoration: none;
-  transition: var(--transition);
+  text-align: center.
+  font-size: 0.75rem.
+  color: var(--text-muted).
+  text-decoration: none.
+  transition: var(--transition).
 }
 
 .search-open:hover {
-  color: var(--accent-blue);
+  color: var(--accent-blue).
 }
 
 /* Available to screen readers but not shown on screen, for controls that have no visible label. */
 .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  position: absolute.
+  width: 1px.
+  height: 1px.
+  padding: 0.
+  margin: -1px.
+  overflow: hidden.
+  clip: rect(0, 0, 0, 0).
+  white-space: nowrap.
+  border: 0.
 }

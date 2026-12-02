@@ -213,23 +213,37 @@ class PiHoleExporter:
                 dns_queries_blocked_rate.labels(instance=instance).set((blocked - last.get('blocked', 0)) / time_delta)
                 dns_queries_forwarded_rate.labels(instance=instance).set((forwarded - last.get('forwarded', 0)) / time_delta)
         
-        self.last_stats[instance] = {
-            'total': total,
-            'blocked': blocked,
-            'forwarded': forwarded,
-            'time': time.time()
-        }
+        # Initialize last_stats for this instance if not present
+        if instance not in self.last_stats:
+            self.last_stats[instance] = {
+                'total': total,
+                'blocked': blocked,
+                'forwarded': forwarded,
+                'cached': cached,
+                'total_reported': 0,
+                'blocked_reported': 0,
+                'forwarded_reported': 0,
+                'cached_reported': 0,
+                'time': time.time()
+            }
         
-        # Update counters (these are cumulative)
-        dns_queries_total.labels(instance=instance).inc(total - self.last_stats[instance].get('total_reported', 0))
-        dns_queries_blocked_total.labels(instance=instance).inc(blocked - self.last_stats[instance].get('blocked_reported', 0))
-        dns_queries_forwarded_total.labels(instance=instance).inc(forwarded - self.last_stats[instance].get('forwarded_reported', 0))
-        dns_queries_cached_total.labels(instance=instance).inc(cached - self.last_stats[instance].get('cached_reported', 0))
+        # Update counters (these are cumulative) - FIX: use reported values for delta
+        last = self.last_stats[instance]
+        dns_queries_total.labels(instance=instance).inc(total - last.get('total_reported', 0))
+        dns_queries_blocked_total.labels(instance=instance).inc(blocked - last.get('blocked_reported', 0))
+        dns_queries_forwarded_total.labels(instance=instance).inc(forwarded - last.get('forwarded_reported', 0))
+        dns_queries_cached_total.labels(instance=instance).inc(cached - last.get('cached_reported', 0))
         
+        # Update reported values after incrementing
         self.last_stats[instance]['total_reported'] = total
         self.last_stats[instance]['blocked_reported'] = blocked
         self.last_stats[instance]['forwarded_reported'] = forwarded
         self.last_stats[instance]['cached_reported'] = cached
+        self.last_stats[instance]['total'] = total
+        self.last_stats[instance]['blocked'] = blocked
+        self.last_stats[instance]['forwarded'] = forwarded
+        self.last_stats[instance]['cached'] = cached
+        self.last_stats[instance]['time'] = time.time()
         
         # Gauges
         block_rate_percent.labels(instance=instance).set(percent_blocked)
