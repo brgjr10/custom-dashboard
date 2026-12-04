@@ -5,6 +5,9 @@ class Widget {
     this.container = container;
     this.config = widgetConfig;
     this.element = null;
+    this.retryCount = 0;
+    this.maxRetries = 3;
+    this.retryDelay = 5000;
   }
 
   render() {
@@ -17,6 +20,7 @@ class Widget {
         <div class="widget-actions">
           <button class="widget-action" data-action="configure" title="Configure" aria-label="Configure widget">⚙</button>
           <button class="widget-action" data-action="remove" title="Remove" aria-label="Remove widget">×</button>
+          <button class="widget-action" data-action="retry" title="Retry" aria-label="Retry" style="display: none;">⟳</button>
         </div>
       </div>
       <div class="widget-content">
@@ -27,11 +31,13 @@ class Widget {
     `;
     this.contentEl = this.element.querySelector('.widget-content');
     this.footerEl = this.element.querySelector('.widget-footer');
+    this.retryBtn = this.element.querySelector('[data-action="retry"]');
+    this.retryBtn.addEventListener('click', () => this.retry());
     return this.element;
   }
 
   async load() {
-    const hasExistingContent = this.contentEl.innerHTML && !this.contentEl.innerHTML.includes('Loading...');
+    const hasExistingContent = this.contentEl.innerHTML && !this.contentEl.innerHTML.includes('Loading...') && !this.contentEl.innerHTML.includes('empty-state') && !this.contentEl.innerHTML.includes('connection-error');
     if (!hasExistingContent) {
       this.contentEl.innerHTML = '<div class="loading">Loading...</div>';
     }
@@ -43,15 +49,52 @@ class Widget {
         return;
       }
       this.contentEl.innerHTML = this.format(data);
+      this.retryCount = 0;
+      this.retryBtn.style.display = 'none';
       if (data.updated) {
         this.footerEl.textContent = `Updated: ${new Date(data.updated).toLocaleTimeString()}`;
       }
     } catch (err) {
       console.error(`[${this.config.type} widget ${this.config.id}] load() threw: ${err.message}`);
-      if (!hasExistingContent) {
-        this.contentEl.innerHTML = '<div class="empty-state">Failed to load: ' + escapeHtml(err.message) + '</div>';
-      }
+      this.handleError(err);
     }
+  }
+
+  handleError(err) {
+    this.retryCount++;
+    const isNetworkError = err.name === 'TypeError' && err.message.includes('fetch');
+    const errorMessage = isNetworkError ? 'Connection failed' : escapeHtml(err.message);
+    
+    if (this.retryCount < this.maxRetries) {
+      this.contentEl.innerHTML = `
+        <div class="connection-error">
+          <div class="connection-error-icon">⚠</div>
+          <div class="connection-error-message">${errorMessage}</div>
+          <div class="connection-error-retry">Retrying in ${this.retryDelay / 1000}s... (attempt ${this.retryCount}/${this.maxRetries})</div>
+        </div>
+      `;
+      this.retryBtn.style.display = 'none';
+      setTimeout(() => this.load(), this.retryDelay);
+    } else {
+      this.contentEl.innerHTML = `
+        <div class="connection-error">
+          <div class="connection-error-icon">✕</div>
+          <div class="connection-error-message">${errorMessage}</div>
+          <div class="connection-error-retry">Max retries reached. Click retry to try again.</div>
+        </div>
+      `;
+      this.retryBtn.style.display = 'inline-flex';
+    }
+    
+    if (!this.contentEl.innerHTML.includes('connection-error')) {
+      this.contentEl.innerHTML = '<div class="empty-state">Failed to load: ' + escapeHtml(err.message) + '</div>';
+    }
+  }
+
+  retry() {
+    this.retryCount = 0;
+    this.retryBtn.style.display = 'none';
+    this.load();
   }
 
   async fetchData() {
@@ -106,7 +149,7 @@ class LinksWidget extends Widget {
       return '<div class="empty-state">No links configured</div>';
     }
     const linksHtml = data.links.map(link => {
-      const icon = link.icon ? (link.icon.startsWith('fa-') ? `<i class="${escapeHtml(link.icon)}" aria-hidden="true"></i>` : escapeHtml(link.icon)) : '<i aria-hidden="true" class="fa-solid fa-link" aria-hidden="true"></i>';
+      const icon = link.icon ? (link.icon.startsWith('fa-') ? `<i class="${escapeHtml(link.icon)}" aria-hidden="true"></i>` : escapeHtml(link.icon)) : '<i aria-hidden="true" class="fa-solid fa-link"></i>';
       return `
         <a href="${escapeHtml(sanitizeUrl(link.url))}" target="_blank" rel="noopener noreferrer" class="link-item">
           <span class="link-icon">${icon}</span>
@@ -257,7 +300,7 @@ class DockerWidget extends Widget {
 
   format(data) {
     if (data.error) {
-      return `<div class="empty-state">${escapeHtml(data.error)}</div>``;
+      return `<div class="empty-state">${escapeHtml(data.error)}</div>`;
     }
     if (!data.containers || data.containers.length === 0) {
       return '<div class="empty-state">No containers found</div>';
@@ -616,7 +659,7 @@ class NetworkWidget extends Widget {
 
   format(data) {
     if (data.error) {
-      return `<div class="empty-state">${escapeHtml(data.error)}</div>``;
+      return `<div class="empty-state">${escapeHtml(data.error)}</div>`;
     }
     const interfaces = data.interfaces || [];
     const html = interfaces.map(iface => {
@@ -646,7 +689,7 @@ class WeatherWidget extends Widget {
 
   format(data) {
     if (data.error) {
-      return `<div class="empty-state">${escapeHtml(data.error)}</div>``;
+      return `<div class="empty-state">${escapeHtml(data.error)}</div>`;
     }
     const weatherIcons = {
       0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️',
@@ -691,7 +734,7 @@ class UptimeKumaWidget extends Widget {
 
   format(data) {
     if (data.error) {
-      return `<div class="empty-state">${escapeHtml(data.error)}</div>``;
+      return `<div class="empty-state">${escapeHtml(data.error)}</div>`;
     }
     const monitors = data.monitors || [];
     if (monitors.length === 0) {
@@ -773,7 +816,7 @@ class PiHoleWidget extends Widget {
 
   format(data) {
     if (data.error) {
-      return `<div class="empty-state">${escapeHtml(data.error)}</div>``;
+      return `<div class="empty-state">${escapeHtml(data.error)}</div>`;
     }
 
     return `
